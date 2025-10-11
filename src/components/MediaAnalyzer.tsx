@@ -80,7 +80,9 @@ const MediaAnalyzer: React.FC<MediaAnalyzerProps> = ({ onAnalysisComplete }) => 
       
       onAnalysisComplete(result);
     } catch (error) {
-      alert('Analysis failed. Please check your OpenAI API key and try again.');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      alert(`Analysis failed: ${errorMessage}`);
+      console.error('Media analysis error:', error);
     } finally {
       setIsAnalyzing(false);
     }

@@ -54,7 +54,9 @@ const TextAnalyzer: React.FC<TextAnalyzerProps> = ({ onAnalysisComplete }) => {
       const result = await analyzeContent(textToAnalyze);
       onAnalysisComplete(result);
     } catch (error) {
-      alert('Analysis failed. Please check your OpenAI API key and try again.');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      alert(`Analysis failed: ${errorMessage}`);
+      console.error('Analysis error:', error);
     } finally {
       setIsAnalyzing(false);
     }

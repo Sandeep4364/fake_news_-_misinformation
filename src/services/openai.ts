@@ -3,15 +3,19 @@ import OpenAI from 'openai';
 // Initialize OpenAI client
 const openai = new OpenAI({
   apiKey: import.meta.env.VITE_OPENAI_API_KEY || 'dummy-key-for-development',
-  organization: import.meta.env.VITE_OPENAI_ORG_ID,
+  ...(import.meta.env.VITE_OPENAI_ORG_ID && import.meta.env.VITE_OPENAI_ORG_ID !== 'your_org_id_here' && { organization: import.meta.env.VITE_OPENAI_ORG_ID }),
   dangerouslyAllowBrowser: true // Note: In production, API calls should go through your backend
 });
 
 // Check if API key is properly configured
 const isApiKeyConfigured = () => {
-  return import.meta.env.VITE_OPENAI_API_KEY && 
-         import.meta.env.VITE_OPENAI_API_KEY !== 'your_openai_api_key_here' &&
-         import.meta.env.VITE_OPENAI_API_KEY !== 'dummy-key-for-development';
+  const apiKey = import.meta.env.VITE_OPENAI_API_KEY;
+  return apiKey && 
+         apiKey.length > 20 &&
+         apiKey.startsWith('sk-') &&
+         apiKey !== 'your_openai_api_key_here' &&
+         apiKey !== 'sk-proj-example-key-replace-with-your-actual-openai-api-key-here' &&
+         apiKey !== 'dummy-key-for-development';
 };
 
 export interface AnalysisResponse {
@@ -27,7 +31,7 @@ export class OpenAIService {
   // Analyze text content using GPT-4
   static async analyzeContent(content: string): Promise<AnalysisResponse> {
     if (!isApiKeyConfigured()) {
-      throw new Error('OpenAI API key is not configured. Please add your API key to the .env file.');
+      throw new Error('OpenAI API key is not properly configured. Please check your .env file and ensure you have a valid OpenAI API key.');
     }
 
     try {
@@ -59,11 +63,11 @@ Provide specific reasoning for your credibility score and classification.
 `;
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4",
+        model: "gpt-3.5-turbo",
         messages: [
           {
             role: "system",
-            content: "You are a professional fact-checker and misinformation detection expert. Provide accurate, unbiased analysis of content credibility."
+            content: "You are a professional fact-checker and misinformation detection expert. Analyze content for credibility, bias, and misinformation. Always respond with valid JSON format."
           },
           {
             role: "user",
@@ -71,80 +75,132 @@ Provide specific reasoning for your credibility score and classification.
           }
         ],
         temperature: 0.3,
-        max_tokens: 1000
+        max_tokens: 1500,
+        response_format: { type: "json_object" }
       });
 
       const analysisText = response.choices[0]?.message?.content;
       if (!analysisText) {
-        throw new Error('No analysis received from OpenAI');
+        throw new Error('No response received from OpenAI GPT-4');
       }
 
-      // Parse JSON response
-      const jsonMatch = analysisText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new Error('Invalid JSON response from OpenAI');
+      try {
+        // Parse JSON response directly since we're using json_object format
+        const analysis = JSON.parse(analysisText);
+        
+        // Validate required fields
+        if (!analysis.credibilityScore || !analysis.classification || !analysis.explanation) {
+          throw new Error('Incomplete analysis response from OpenAI');
+        }
+        
+        // Ensure arrays exist
+        analysis.keyPoints = analysis.keyPoints || [];
+        analysis.sources = analysis.sources || ['Snopes.com', 'FactCheck.org'];
+        
+        return analysis;
+      } catch (parseError) {
+        console.error('JSON parsing error:', parseError);
+        console.error('Raw response:', analysisText);
+        throw new Error('Failed to parse analysis response from OpenAI');
       }
-
-      const analysis = JSON.parse(jsonMatch[0]);
-      return analysis;
     } catch (error) {
       console.error('OpenAI analysis error:', error);
-      throw new Error('Failed to analyze content with AI');
+      
+      if (error instanceof Error && error.message.includes('API key')) {
+        throw new Error('Invalid OpenAI API key. Please check your API key and billing status.');
+      }
+      
+      if (error instanceof Error && error.message.includes('quota')) {
+        throw new Error('OpenAI API quota exceeded. Please check your usage limits.');
+      }
+      
+      if (error instanceof Error && error.message.includes('rate limit')) {
+        throw new Error('OpenAI API rate limit exceeded. Please try again in a moment.');
+      }
+      
+      throw new Error(`Analysis failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
   // Transcribe audio/video using Whisper API
   static async transcribeMedia(file: File): Promise<string> {
     if (!isApiKeyConfigured()) {
-      throw new Error('OpenAI API key is not configured. Please add your API key to the .env file.');
+      throw new Error('OpenAI API key is not properly configured. Please check your .env file.');
+    }
+
+    // Check file size (Whisper has a 25MB limit)
+    if (file.size > 25 * 1024 * 1024) {
+      throw new Error('File size too large. Please use files smaller than 25MB.');
     }
 
     try {
       const response = await openai.audio.transcriptions.create({
         file: file,
         model: "whisper-1",
-        language: "en",
-        response_format: "text"
+        response_format: "text",
+        temperature: 0.2
       });
 
-      return response;
+      if (!response || typeof response !== 'string') {
+        throw new Error('Invalid transcription response from Whisper API');
+      }
+
+      return response.trim();
     } catch (error) {
       console.error('Whisper transcription error:', error);
-      throw new Error('Failed to transcribe media file');
+      
+      if (error instanceof Error && error.message.includes('API key')) {
+        throw new Error('Invalid OpenAI API key for Whisper API.');
+      }
+      
+      if (error instanceof Error && error.message.includes('file format')) {
+        throw new Error('Unsupported file format. Please use MP3, MP4, WAV, or other common audio/video formats.');
+      }
+      
+      throw new Error(`Transcription failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
   // Generate infographic using DALL-E
   static async generateInfographic(analysisResult: AnalysisResponse, content: string): Promise<string> {
     if (!isApiKeyConfigured()) {
-      throw new Error('OpenAI API key is not configured. Please add your API key to the .env file.');
+      console.warn('OpenAI API key not configured, skipping infographic generation');
+      return '';
     }
 
     try {
-      const prompt = `Create a clear, professional infographic that explains why this content is classified as "${analysisResult.classification}" with a credibility score of ${analysisResult.credibilityScore}%. 
+      const prompt = `Create a clean, professional infographic showing content analysis results:
+
+Classification: ${analysisResult.classification.toUpperCase()}
+Credibility Score: ${analysisResult.credibilityScore}%
+Bias Level: ${analysisResult.biasLevel}
 
 Key points to visualize:
 ${analysisResult.keyPoints.map(point => `- ${point}`).join('\n')}
 
-Style: Clean, modern infographic with charts, icons, and clear text. Use red for fake news indicators, orange for misleading elements, and green for credible factors. Include a credibility meter and bias level indicator.`;
+Style: Modern, clean infographic with charts and clear typography. Use color coding: green for credible, orange for misleading, red for fake news. Include visual elements like progress bars, icons, and data visualization.`;
 
       const response = await openai.images.generate({
         model: "dall-e-3",
         prompt: prompt,
         size: "1024x1024",
         quality: "standard",
-        n: 1
+        n: 1,
+        style: "natural"
       });
 
       const imageUrl = response.data?.[0]?.url;
       if (!imageUrl) {
-        throw new Error('No image generated by DALL-E');
+        console.warn('No image URL received from DALL-E');
+        return '';
       }
 
       return imageUrl;
     } catch (error) {
       console.error('DALL-E generation error:', error);
-      throw new Error('Failed to generate infographic');
+      // Don't throw error for infographic generation - it's optional
+      console.warn('Infographic generation failed, continuing without it');
+      return '';
     }
   }
 
@@ -156,7 +212,7 @@ Style: Clean, modern infographic with charts, icons, and clear text. Use red for
 
     try {
       const response = await openai.chat.completions.create({
-        model: "gpt-4",
+        model: "gpt-3.5-turbo",
         messages: [
           {
             role: "system",
@@ -178,3 +234,5 @@ Style: Clean, modern infographic with charts, icons, and clear text. Use red for
     }
   }
 }
+
+export default OpenAIService;

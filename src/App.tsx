@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Shield, Search, Upload, BarChart3, AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
+import { Shield, Search, Upload, BarChart3, AlertTriangle, CheckCircle, XCircle, Mic } from 'lucide-react';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import Dashboard from './components/Dashboard';
 import TextAnalyzer from './components/TextAnalyzer';
 import MediaAnalyzer from './components/MediaAnalyzer';
+import RealtimeAnalyzer from './components/RealtimeAnalyzer';
 import ResultsDisplay from './components/ResultsDisplay';
 
 export interface AnalysisResult {
@@ -21,7 +22,7 @@ export interface AnalysisResult {
 }
 
 function App() {
-  const [currentView, setCurrentView] = useState<'home' | 'dashboard' | 'text' | 'media'>('home');
+  const [currentView, setCurrentView] = useState<'home' | 'dashboard' | 'text' | 'media' | 'realtime'>('home');
   const [analysisResults, setAnalysisResults] = useState<AnalysisResult[]>([]);
   const [currentResult, setCurrentResult] = useState<AnalysisResult | null>(null);
 
@@ -45,6 +46,8 @@ function App() {
         return <TextAnalyzer onAnalysisComplete={handleAnalysisComplete} />;
       case 'media':
         return <MediaAnalyzer onAnalysisComplete={handleAnalysisComplete} />;
+      case 'realtime':
+        return <RealtimeAnalyzer />;
       default:
         return <Hero onNavigate={setCurrentView} />;
     }
@@ -61,14 +64,23 @@ function App() {
           <button
             onClick={() => setCurrentView('text')}
             className="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-full shadow-lg transition-all duration-300 hover:scale-110"
+            title="Text Analysis"
           >
             <Search className="h-6 w-6" />
           </button>
           <button
             onClick={() => setCurrentView('media')}
             className="bg-green-600 hover:bg-green-700 text-white p-4 rounded-full shadow-lg transition-all duration-300 hover:scale-110"
+            title="Media Analysis"
           >
             <Upload className="h-6 w-6" />
+          </button>
+          <button
+            onClick={() => setCurrentView('realtime')}
+            className="bg-purple-600 hover:bg-purple-700 text-white p-4 rounded-full shadow-lg transition-all duration-300 hover:scale-110"
+            title="Real-Time Analysis"
+          >
+            <Mic className="h-6 w-6" />
           </button>
         </div>
       )}
