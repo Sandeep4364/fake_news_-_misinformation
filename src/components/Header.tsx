@@ -1,9 +1,9 @@
 import React from 'react';
-import { Shield, Search, Upload, BarChart3, Home } from 'lucide-react';
+import { Shield, Search, Upload, BarChart3, Home, Mic } from 'lucide-react';
 
 interface HeaderProps {
   currentView: string;
-  onNavigate: (view: 'home' | 'dashboard' | 'text' | 'media') => void;
+  onNavigate: (view: 'home' | 'dashboard' | 'text' | 'media' | 'realtime') => void;
 }
 
 const Header: React.FC<HeaderProps> = ({ currentView, onNavigate }) => {
@@ -12,6 +12,7 @@ const Header: React.FC<HeaderProps> = ({ currentView, onNavigate }) => {
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
     { id: 'text', label: 'Text Analysis', icon: Search },
     { id: 'media', label: 'Media Analysis', icon: Upload },
+    { id: 'realtime', label: 'Real-Time', icon: Mic },
   ];
 
   return (
@@ -19,13 +20,13 @@ const Header: React.FC<HeaderProps> = ({ currentView, onNavigate }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center py-4">
           {/* Logo */}
-          <div className="flex items-center space-x-3" onClick={() => onNavigate('home')} className="cursor-pointer">
+          <div className="flex items-center space-x-3 cursor-pointer" onClick={() => onNavigate('home')}>
             <div className="bg-gradient-to-r from-blue-600 to-green-600 p-2 rounded-xl">
               <Shield className="h-8 w-8 text-white" />
             </div>
             <div>
               <h1 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-green-600 bg-clip-text text-transparent">
-                TruthGuard
+                True Helper
               </h1>
               <p className="text-xs text-gray-500">Misinformation Detector</p>
             </div>
