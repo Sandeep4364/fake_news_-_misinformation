@@ -2,10 +2,17 @@ import OpenAI from 'openai';
 
 // Initialize OpenAI client
 const openai = new OpenAI({
-  apiKey: import.meta.env.VITE_OPENAI_API_KEY,
+  apiKey: import.meta.env.VITE_OPENAI_API_KEY || 'dummy-key-for-development',
   organization: import.meta.env.VITE_OPENAI_ORG_ID,
   dangerouslyAllowBrowser: true // Note: In production, API calls should go through your backend
 });
+
+// Check if API key is properly configured
+const isApiKeyConfigured = () => {
+  return import.meta.env.VITE_OPENAI_API_KEY && 
+         import.meta.env.VITE_OPENAI_API_KEY !== 'your_openai_api_key_here' &&
+         import.meta.env.VITE_OPENAI_API_KEY !== 'dummy-key-for-development';
+};
 
 export interface AnalysisResponse {
   credibilityScore: number;
@@ -19,6 +26,10 @@ export interface AnalysisResponse {
 export class OpenAIService {
   // Analyze text content using GPT-4
   static async analyzeContent(content: string): Promise<AnalysisResponse> {
+    if (!isApiKeyConfigured()) {
+      throw new Error('OpenAI API key is not configured. Please add your API key to the .env file.');
+    }
+
     try {
       const prompt = `
 You are an expert fact-checker and misinformation analyst. Analyze the following content for credibility, bias, and potential misinformation.
@@ -84,6 +95,10 @@ Provide specific reasoning for your credibility score and classification.
 
   // Transcribe audio/video using Whisper API
   static async transcribeMedia(file: File): Promise<string> {
+    if (!isApiKeyConfigured()) {
+      throw new Error('OpenAI API key is not configured. Please add your API key to the .env file.');
+    }
+
     try {
       const response = await openai.audio.transcriptions.create({
         file: file,
@@ -101,6 +116,10 @@ Provide specific reasoning for your credibility score and classification.
 
   // Generate infographic using DALL-E
   static async generateInfographic(analysisResult: AnalysisResponse, content: string): Promise<string> {
+    if (!isApiKeyConfigured()) {
+      throw new Error('OpenAI API key is not configured. Please add your API key to the .env file.');
+    }
+
     try {
       const prompt = `Create a clear, professional infographic that explains why this content is classified as "${analysisResult.classification}" with a credibility score of ${analysisResult.credibilityScore}%. 
 
@@ -131,6 +150,10 @@ Style: Clean, modern infographic with charts, icons, and clear text. Use red for
 
   // Summarize content using GPT-4
   static async summarizeContent(content: string): Promise<string> {
+    if (!isApiKeyConfigured()) {
+      throw new Error('OpenAI API key is not configured. Please add your API key to the .env file.');
+    }
+
     try {
       const response = await openai.chat.completions.create({
         model: "gpt-4",
